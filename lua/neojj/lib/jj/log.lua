@@ -145,6 +145,14 @@ end
 local LIST_TEMPLATE =
   'json(self) ++ if(immutable, "\\t1", "\\t0") ++ if(empty, "\\t1", "\\t0") ++ if(conflict, "\\t1", "\\t0") ++ if(divergent, "\\t1", "\\t0") ++ "\\t" ++ local_bookmarks.map(|b| b.name()).join(",") ++ "\\t" ++ remote_bookmarks.filter(|b| b.remote() != "git").map(|b| b.name() ++ "@" ++ b.remote()).join(",") ++ "\\t" ++ change_id.shortest(8).prefix() ++ "\\t" ++ self.change_offset() ++ if(current_working_copy, "\\t1", "\\t0") ++ "\\n"'
 
+local function compatible_template(template)
+  if require("neojj.lib.jj.shell").supports_change_offset() then
+    return template
+  end
+  -- Keep the field empty on jj < 0.37; offsets must come from jj, not local numbering.
+  return (template:gsub("self%.change_offset%(%)", '""'))
+end
+
 --- Parse lines produced by LIST_TEMPLATE into entries
 ---@param lines string[]
 ---@param with_graph? boolean Preserve native graph prefixes and connector rows
@@ -155,10 +163,11 @@ local function parse_enriched_lines(lines, with_graph)
     if line ~= "" then
       local graph
       if with_graph then
-        local json_start = line:find("{", 1, true)
-        if json_start then
-          graph = line:sub(1, json_start - 1)
-          line = line:sub(json_start)
+        -- Graph node templates can contain braces, so only our separator starts a record.
+        local separator = line:find("\30", 1, true)
+        if separator then
+          graph = line:sub(1, separator - 1)
+          line = line:sub(separator + 1)
         else
           table.insert(entries, { graph = line })
         end
@@ -183,9 +192,7 @@ local function parse_enriched_lines(lines, with_graph)
           if parts[7] and parts[7] ~= "" then
             entry.shortest_prefix = parts[7]
           end
-          -- jj's `self.change_offset()` returns 0 for non-divergent commits; only
-          -- carry it through for actual variants so the field's "this is a divergent
-          -- variant" semantics are preserved.
+          -- Offsets are meaningful only for divergent commits and absent on jj < 0.37.
           if entry.divergent and parts[8] and parts[8] ~= "" then
             entry.change_offset = tonumber(parts[8])
           end
@@ -265,13 +272,14 @@ function M.group_divergent(entries)
       for _, idx in ipairs(indices) do
         table.insert(variants, vim.deepcopy(entries[idx]))
       end
-      -- Sort by jj's authoritative change_offset so the rendered /0, /1, ...
-      -- order matches what `jj log` shows. Falls back to original index when
-      -- offset is missing (shouldn't happen for divergent entries from the
-      -- template, but defensive against older callers that build entries by hand).
-      table.sort(variants, function(a, b)
-        return (a.change_offset or 0) < (b.change_offset or 0)
-      end)
+      -- Older jj versions have no offsets; preserve their log order instead.
+      if vim.iter(variants):all(function(v)
+        return v.change_offset ~= nil
+      end) then
+        table.sort(variants, function(a, b)
+          return a.change_offset < b.change_offset
+        end)
+      end
       parent_at[indices[1]] = synthesize_parent(variants)
       for k = 2, #indices do
         removed[indices[k]] = true
@@ -335,7 +343,7 @@ function M.list(revset, limit)
   local config = require("neojj.config")
   limit = limit or config.values.status.recent_commit_count
 
-  local builder = jj.cli.log.no_graph.template(LIST_TEMPLATE)
+  local builder = jj.cli.log.no_graph.template(compatible_template(LIST_TEMPLATE))
   if revset and revset ~= "" then
     builder = builder.revisions(revset)
   end
@@ -401,7 +409,9 @@ function M.list_with_graph(revset, limit)
   limit = limit or config.values.status.recent_commit_count
 
   local builder = jj.cli.log.template(
-    'json(self) ++ "\\t" ++ if(divergent, "divergent", "") ++ "\\t" ++ if(divergent, self.change_offset(), "")'
+    compatible_template(
+      'json(self) ++ "\\t" ++ if(divergent, "divergent", "") ++ "\\t" ++ if(divergent, self.change_offset(), "")'
+    )
   )
   if revset and revset ~= "" then
     builder = builder.revisions(revset)
@@ -429,6 +439,7 @@ function meta.update(state)
   local config = require("neojj.config")
   local limit = config.values.status.recent_commit_count
   local with_graph = config.values.status.recent_commit_mode == "graph"
+  local template = compatible_template(LIST_TEMPLATE)
   local command = {
     "jj",
     "--no-pager",
@@ -436,7 +447,7 @@ function meta.update(state)
     "--ignore-working-copy",
     "log",
     "-T",
-    LIST_TEMPLATE,
+    with_graph and '"\\x1e" ++ ' .. template or template,
   }
   if with_graph then
     -- Keep jj's default revset and topology, including branches outside @'s ancestry.
@@ -471,7 +482,7 @@ function meta.update(state)
       "log",
       "--no-graph",
       "-T",
-      LIST_TEMPLATE,
+      template,
       "-r",
       sibling_revset,
     }, state.worktree_root)

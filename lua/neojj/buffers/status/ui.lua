@@ -323,7 +323,7 @@ end
 
 local SectionItemChange = Component.new(function(item, with_graph)
   if with_graph and not item.change_id then
-    return row { text.highlight("NeojjSubtleText")(item.graph or "") }
+    return row({ text.highlight("NeojjSubtleText")(item.graph or "") }, { kind = "graph_connector" })
   end
 
   -- Divergent parent: render parent row + indented variant rows
@@ -409,7 +409,7 @@ local SectionItemChange = Component.new(function(item, with_graph)
   table.insert(parts, text(item.description and vim.split(item.description, "\n")[1] or "(no description)"))
   table.insert(parts, text.highlight(status_highlight)(status_suffix))
 
-  local ref = with_graph and item.change_offset ~= nil and item.commit_id or item.change_id
+  local ref = common.is_divergent_variant(item) and item.commit_id or item.change_id
   return row(parts, {
     kind = "change",
     yankable = ref,

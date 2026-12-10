@@ -50,7 +50,7 @@ local function cursor_context(self)
     kind = ui_ctx and ui_ctx.kind or nil,
     change_id = change_id,
     commit_id = commit_id,
-    revision = (item and item.change_offset ~= nil) and commit_id or change_id,
+    revision = common.is_divergent_variant(item) and commit_id or change_id,
     bookmarks = ui_ctx and ui_ctx.bookmarks or {},
     section = section,
     item = item,
@@ -388,7 +388,7 @@ end
 M.n_yank_commit_hash = function(self)
   return function()
     local ctx = cursor_context(self)
-    if common.divergent_guard(ctx.item) then
+    if ctx.kind == "graph_connector" or common.divergent_guard(ctx.item) then
       return
     end
     if ctx.item and ctx.item.commit_id then
@@ -580,7 +580,7 @@ M.n_open_variant_diff = function(self)
   return function()
     local ctx = cursor_context(self)
     local item = ctx.item
-    if not (item and item.change_offset ~= nil) then
+    if not common.is_divergent_variant(item) then
       return
     end
     require("neojj.buffers.commit_view").new(item.commit_id):open()
@@ -668,7 +668,7 @@ M.n_describe = function(self)
   return a.void(function()
     local config = require("neojj.config")
     local ctx = cursor_context(self)
-    if common.divergent_guard(ctx.item) then
+    if ctx.kind == "graph_connector" or common.divergent_guard(ctx.item) then
       return
     end
 
@@ -736,7 +736,7 @@ end
 M.n_edit_change = function(self)
   return a.void(function()
     local ctx = cursor_context(self)
-    if common.divergent_guard(ctx.item) then
+    if ctx.kind == "graph_connector" or common.divergent_guard(ctx.item) then
       return
     end
     local change_id = ctx.revision
@@ -827,7 +827,7 @@ end
 M.n_new_change_on = function(self)
   return a.void(function()
     local ctx = cursor_context(self)
-    if common.divergent_guard(ctx.item) then
+    if ctx.kind == "graph_connector" or common.divergent_guard(ctx.item) then
       return
     end
     local change_id = ctx.revision
@@ -862,7 +862,7 @@ end
 M.n_new_change_before = function(self)
   return a.void(function()
     local ctx = cursor_context(self)
-    if common.divergent_guard(ctx.item) then
+    if ctx.kind == "graph_connector" or common.divergent_guard(ctx.item) then
       return
     end
     local change_id = ctx.revision
@@ -1061,7 +1061,7 @@ end
 M.n_open_in_browser = function(self)
   return function()
     local ctx = cursor_context(self)
-    if common.divergent_guard(ctx.item) then
+    if ctx.kind == "graph_connector" or common.divergent_guard(ctx.item) then
       return
     end
 

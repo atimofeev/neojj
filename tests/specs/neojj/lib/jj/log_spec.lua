@@ -167,9 +167,9 @@ describe("jj log parser", function()
 
     it("preserves graph prefixes, connectors and enriched commit metadata", function()
       local entries = log.parse_enriched_lines({
-        "@  " .. make_line(sample_json, "0\t1\t1\t1\tmain\tmain@origin\tmuv\t2\t1"),
+        "@  \30" .. make_line(sample_json, "0\t1\t1\t1\tmain\tmain@origin\tmuv\t2\t1"),
         "|\\ ",
-        "| o  " .. make_line(sample_json, "1\t0\t0\t0\t\t\tmuv\t0\t0"),
+        "| o  \30" .. make_line(sample_json, "1\t0\t0\t0\t\t\tmuv\t0\t0"),
         "|/ ",
         "~",
       }, true)
@@ -368,7 +368,19 @@ describe("jj log parser", function()
       assert.are.equal("wc", parent.variants[2].commit_id)
     end)
 
-    it("treats a divergent entry alone in the revset as non-divergent", function()
+    it("preserves encounter order without inventing legacy change offsets", function()
+      local input = {}
+      for i = 1, 5 do
+        table.insert(input, entry { change_id = "shared", commit_id = tostring(i), divergent = true })
+      end
+      local variants = log.group_divergent(input)[1].variants
+      for i, variant in ipairs(variants) do
+        assert.are.equal(tostring(i), variant.commit_id)
+        assert.is_nil(variant.change_offset)
+      end
+    end)
+
+    it("leaves a divergent entry alone in the revset ungrouped", function()
       local input = {
         entry { change_id = "x", commit_id = "1", divergent = true, description = "lonely" },
         entry { change_id = "y", commit_id = "2" },

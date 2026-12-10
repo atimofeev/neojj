@@ -189,7 +189,11 @@ describe("recent commit graph", function()
     assert.are.equal("abcdefgh", rows[1].options.oid)
     assert.are.equal("|\\ ", rows[2].children[1].value)
     assert.is_nil(rows[2].options.item)
-    assert.is_nil(rows[2].options.kind)
+    assert.are.equal("graph_connector", rows[2].options.kind)
+    local context = require("neojj.lib.ui").resolve_context(rows[2].options)
+    assert.are.equal("graph_connector", context.kind)
+    assert.is_nil(context.change_id)
+    assert.is_nil(context.commit_id)
     assert.is_nil(rows[2].options.oid)
     assert.is_nil(rows[2].options.yankable)
     assert.are.equal("| o  ", rows[3].children[1].value)
@@ -218,6 +222,23 @@ describe("recent commit graph", function()
     assert.are.equal("12345678", rows[1].options.yankable)
     assert.are.equal("/0", rows[2].children[4].value)
     assert.are.equal("87654321", rows[2].options.oid)
+  end)
+
+  it("targets divergent commits without displaying unavailable offsets", function()
+    for _, mode in ipairs { "graph", "classic" } do
+      local values = config.get_default_values()
+      values.status.recent_commit_mode = mode
+      local state = minimal_state()
+      state.recent.items = {
+        { change_id = "abcdefgh", commit_id = "12345678", graph = "@  ", divergent = true },
+      }
+      local rows = recent_rows(status_ui.Status(state, values))
+      assert.are.equal("12345678", rows[1].options.oid)
+      assert.are.equal("12345678", rows[1].options.yankable)
+      for _, child in ipairs(rows[1].children) do
+        assert.is_nil(child.value:find("/", 1, true))
+      end
+    end
   end)
 
   it("leaves classic rendering unchanged", function()

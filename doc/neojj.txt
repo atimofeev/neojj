@@ -532,6 +532,9 @@ descriptions, and bookmarks.
 `status.recent_commit_count` controls the history size in both modes. In graph
 mode it is passed to `jj log --limit`, limiting commits, not connector lines.
 JJ's graph style is respected; custom log text templates are not used.
+Divergent actions target the exact commit ID on all supported jj versions.
+Variant offsets (/0, /1, ...) are displayed only on jj 0.37 and newer; older
+versions show the commit IDs without inventing offset numbers.
 
 TAGS ~
 
