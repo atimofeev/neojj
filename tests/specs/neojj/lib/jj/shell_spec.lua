@@ -58,7 +58,7 @@ describe("jj shell change offset support", function()
     { name = "failed command", lines = { "jj 0.37.0" }, code = 1 },
     { name = "missing output", code = 0 },
     { name = "empty output", lines = {}, code = 0 },
-    { name = "unparseable output", lines = { "unknown version" }, code = 0 },
+    { name = "unparsable output", lines = { "unknown version" }, code = 0 },
   } do
     it("retries after " .. case.name, function()
       shell.exec = function()

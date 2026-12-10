@@ -580,7 +580,7 @@ M.n_open_variant_diff = function(self)
   return function()
     local ctx = cursor_context(self)
     local item = ctx.item
-    if not common.is_divergent_variant(item) then
+    if not item or not common.is_divergent_variant(item) then
       return
     end
     require("neojj.buffers.commit_view").new(item.commit_id):open()

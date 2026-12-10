@@ -158,7 +158,7 @@ function M:open()
         end,
         ["dd"] = function()
           local item = self.buffer.ui:get_commit_item_under_cursor()
-          if not common.is_divergent_variant(item) then
+          if not item or not common.is_divergent_variant(item) then
             return
           end
           CommitViewBuffer.new(item.commit_id, self.files):open()
